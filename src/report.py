@@ -316,9 +316,9 @@ NUM = re.compile(r'(?<![\w.\-−+])[-−+]?\d[\d,]*(?:\.\d+)?(?![\w.]*\d)')
 
 
 def numbers(text):
-    """표 밖 코드·URL·링크 대상·HTML 주석을 빼고 수치 토큰을 뽑는다."""
+    """표 밖 코드·URL·링크 대상·HTML 주석·HTML 태그를 빼고 수치 토큰을 뽑는다."""
     text = re.sub(r'```.*?```', ' ', text, flags=re.DOTALL)
-    text = re.sub(r'<!--.*?-->|`[^`]*`|\]\([^)]*\)|https?://\S+', ' ', text)
+    text = re.sub(r'<!--.*?-->|`[^`]*`|\]\([^)]*\)|https?://\S+|</?[a-z][^>]*>', ' ', text)
     return [(m.group(), text[m.end():m.end() + 1] == '%') for m in NUM.finditer(text)]
 
 
@@ -416,14 +416,14 @@ def readme():
         blocks = [block(k).search(t).group(0) for t in texts.values()]
         ok &= blocks[0] == blocks[1]
     rep.append(f'- 자동 생성 표 {len(T)}개({", ".join(T)}): 두 파일 동일, CSV에서 생성')
-    imgs = [re.findall(r'!\[[^\]]*\]\(([^)]+)\)', t) for t in texts.values()]
+    imgs = [re.findall(r'(?:!\[[^\]]*\]\(|<img src=")([^)"]+)', t) for t in texts.values()]
     ok &= imgs[0] == imgs[1]
     rep.append(f'- 그림 경로 순서까지 일치: {imgs[0] == imgs[1]} ({len(imgs[0])}개)')
     heads = [re.findall(r'^#{1,3} ', t, re.MULTILINE) for t in texts.values()]
     ok &= heads[0] == heads[1]
     rep.append(f'- 제목 구조(#, ##, ###) 일치: {heads[0] == heads[1]} ({len(heads[0])}개)')
     for name, t in texts.items():
-        links = [u.split('#')[0] for u in re.findall(r'\]\(([^)\s]+)\)', t) if not u.startswith(('http', '#', 'mailto'))]
+        links = [u.split('#')[0] for u in re.findall(r'(?:\]\(|<img src=")([^)"\s]+)', t) if not u.startswith(('http', '#', 'mailto'))]
         missing = [u for u in links if not (g.ROOT / u).exists()]
         ok &= not missing
         rep.append(f'- {name} 상대 링크 {len(links)}개, 없는 대상 {len(missing)}' + (f': {missing}' if missing else ''))

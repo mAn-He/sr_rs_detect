@@ -6,56 +6,16 @@ Korean: [README.md](README.md)
 - A proxy for having only 1.2 m-class imagery without a PAN band. Uses real multispectral (LR) and pan-sharpened (HR) images of the same WorldView-3 acquisition from SpaceNet 2 Las Vegas, with no synthetic downsampling
 - Compares SR image-quality metrics (PSNR, SSIM, LPIPS) with performance on the downstream task (building detection)
 
-## Key results
+<p align="center"><img src="results/figures/qualitative_b028_r1c0.png" width="860"></p>
 
-- **Only SR fine-tuned on real sensor pairs helped.** AP50_geo rose from 0.731 on the raw LR to 0.808, recovering 68% of the gap to HR (0.845)
-- **None of the 7 public SR models, diffusion included, beat detecting on LR directly.** harmful 6, inconclusive 1
-- **The effect is largest on small buildings.** Recall under 50 m² went from 0.027 to 0.283; public SR stayed at or below 0.088
-- **PSNR did not predict detection performance.** Rank correlation ρ 0.381 (p 0.352), and 0.071 without the fine-tuned model
-- **Generative SR produced more false positives.** OSEDiff false-positive ratio 0.204, against 0.139 on HR
-- **Conditions:** one city, one acquisition, a detector trained on HR and kept fixed
+*Detections of each method in one 153.6 m test window with a median building count. GT yellow, TP green, FP red.*
 
-![gain forest plot](results/figures/report_g_gain_forest.png)
+> [!NOTE]
+> Results for one city, one acquisition, and a detector trained on HR and used unchanged
 
-*AP50_geo gain of each SR model over detecting on LR directly, with block-bootstrap 95% CI. S0 Bicubic, S1 Lanczos, S2 SwinIR, S3 Real-ESRNet, S4 Real-ESRGAN, S5 ResShift, S6 fine-tuned Real-ESRGAN, S7 OSEDiff.*
+## Results
 
-## Result images
-
-### Output of each SR model
-
-![SR method grid](results/figures/report_c_method_grid.png)
-
-*HR, LR and the 8 SR outputs over the same area. Interpolation and regression models (S0–S3) leave edges blurred, while GAN and diffusion models (S4, S5, S7) draw new edges and texture. The fine-tuned model (S6) is closest to the HR roof outlines and colours and also scores best on image quality (PSNR 21.05, LPIPS 0.149).*
-
-### Detections
-
-![qualitative b028_r1c0](results/figures/qualitative_b028_r1c0.png)
-
-![qualitative b132_r0c0](results/figures/qualitative_b132_r0c0.png)
-
-*GT yellow, TP green, FP red. Two 153.6 m test windows with a median building count; geographic matching at the operating confidence.*
-
-### Recall by building size
-
-![recall by area](results/figures/report_b_recall_by_area.png)
-
-*Only S6 is useful in every area bin. S3, S4, S5 and S7 are useful only under 50 m² and harmful in the 50–150 and 150–400 m² bins that the LR detector already handled well.*
-
-## Experimental design
-
-![rs-sr-detect pipeline](results/figures/pipeline.png)
-
-| Item | Setting |
-| --- | --- |
-| Data | SpaceNet 2 AOI_2_Vegas, 1,168 chips, 35,265 buildings. MS at 1.2 m as the LR input, PS-RGB at 0.3 m as the HR reference |
-| Registration | Warped with GDAL to a UTM 11N grid on which 1 LR pixel covers exactly 4×4 HR pixels |
-| Split | 576 m spatial blocks, train / val / test = 118 / 26 / 24 blocks |
-| Detectors | Two YOLO26s-OBB models: a baseline trained on LR and a detector trained on HR and kept fixed. Both start from DOTA-pretrained weights |
-| SR | 8 models from 5 families: interpolation (Bicubic, Lanczos), regression (SwinIR, Real-ESRNet), GAN (Real-ESRGAN), diffusion (ResShift, OSEDiff), fine-tuning (Real-ESRGAN trained on real MS–PS pairs) |
-| Verdict | Block-bootstrap 95% CI of the AP50_geo gain (1,000 resamples). Lower bound > 0 is useful, upper bound < 0 is harmful, otherwise inconclusive. Evaluation settings were chosen on val and frozen before test |
-
-<details>
-<summary><b>Full results (AP50, recall by area, image quality, sensitivity)</b></summary>
+AP50_geo and gain of each SR model over detecting on LR directly, with verdicts from block-bootstrap 95% CIs.
 
 | SR model | Family | AP50_geo [95% CI] | gain vs LR [95% CI] | Verdict |
 | --- | --- | --- | --- | --- |
@@ -69,6 +29,72 @@ Korean: [README.md](README.md)
 | SwinIR (S2) | Regression | 0.619 [0.586, 0.651] | -0.112 [-0.137, -0.087] | harmful |
 
 Test blocks, 4,426 GT buildings in the evaluation zone, buffer 8 LR px. Source: [results/summary.csv](results/summary.csv).
+
+- **Only SR fine-tuned on real sensor pairs helped.** AP50_geo rose from 0.731 on the raw LR to 0.808, recovering 68% of the gap to HR (0.845)
+- **None of the 7 public SR models, diffusion included, beat detecting on LR directly.** harmful 6, inconclusive 1
+- **The effect is largest on small buildings.** Recall under 50 m² went from 0.027 to 0.283; public SR stayed at or below 0.088
+- **PSNR did not predict detection performance.** Rank correlation ρ 0.381 (p 0.352), and 0.071 without the fine-tuned model
+- **Generative SR produced more false positives.** OSEDiff false-positive ratio 0.204, against 0.139 on HR
+
+## Pipeline
+
+<p align="center"><img src="results/figures/pipeline.png" width="860"></p>
+
+| Item | Setting |
+| --- | --- |
+| Data | SpaceNet 2 AOI_2_Vegas, 1,168 chips, 35,265 buildings. MS at 1.2 m as the LR input, PS-RGB at 0.3 m as the HR reference |
+| Registration | Warped with GDAL to a UTM 11N grid on which 1 LR pixel covers exactly 4×4 HR pixels |
+| Split | 576 m spatial blocks, train / val / test = 118 / 26 / 24 blocks |
+| Detectors | Two YOLO26s-OBB models: a baseline trained on LR and a detector trained on HR and kept fixed. Both start from DOTA-pretrained weights |
+| SR | 8 models from 5 families: interpolation (Bicubic, Lanczos), regression (SwinIR, Real-ESRNet), GAN (Real-ESRGAN), diffusion (ResShift, OSEDiff), fine-tuning (Real-ESRGAN trained on real MS–PS pairs) |
+| Verdict | Block-bootstrap 95% CI of the AP50_geo gain (1,000 resamples). Lower bound > 0 is useful, upper bound < 0 is harmful, otherwise inconclusive. Evaluation settings were chosen on val and frozen before test |
+
+## Result images
+
+### Gain over detecting on LR directly
+
+<p align="center"><img src="results/figures/report_g_gain_forest.png" width="760"></p>
+
+*AP50_geo gain of each SR model over detecting on LR directly, with block-bootstrap 95% CI. S0 Bicubic, S1 Lanczos, S2 SwinIR, S3 Real-ESRNet, S4 Real-ESRGAN, S5 ResShift, S6 fine-tuned Real-ESRGAN, S7 OSEDiff.*
+
+### Output of each SR model
+
+<p align="center"><img src="results/figures/report_c_method_grid.png" width="860"></p>
+
+*HR, LR and the 8 SR outputs over the same area. Interpolation and regression models (S0–S3) leave edges blurred, while GAN and diffusion models (S4, S5, S7) draw new edges and texture. The fine-tuned model (S6) is closest to the HR roof outlines and colours and also scores best on image quality (PSNR 21.05, LPIPS 0.149).*
+
+### Detections (another test window)
+
+<p align="center"><img src="results/figures/qualitative_b132_r0c0.png" width="860"></p>
+
+*GT yellow, TP green, FP red. Geographic matching at the operating confidence.*
+
+### Recall by building size
+
+<p align="center"><img src="results/figures/report_b_recall_by_area.png" width="860"></p>
+
+*Only S6 is useful in every area bin. S3, S4, S5 and S7 are useful only under 50 m² and harmful in the 50–150 and 150–400 m² bins that the LR detector already handled well.*
+
+## Repository layout
+
+| File or folder | Role |
+| --- | --- |
+| `run.py` | Stage runner; runs each stage with the python of its conda environment |
+| `src/gdal_ops.py` | GDAL processing: inspection, mosaic (VRT), UTM registration, spatial split, registration check, 8-bit conversion, interpolation SR |
+| `src/tiling.py`, `src/labels.py` | Tiling inside blocks, building polygons to YOLO OBB labels |
+| `src/sr_run.py`, `src/sr_finetune.py` | Official SR scripts and GeoTIFF output, Real-ESRGAN fine-tuning (S6) |
+| `src/det_train.py`, `src/det_infer.py` | YOLO26s-OBB training and inference |
+| `src/merge.py`, `src/geo_eval.py` | Merging tile predictions (rotated NMS), geographic evaluation in UTM with block bootstrap |
+| `src/sr_metrics.py` | Image-quality and edge metrics (PSNR, SSIM, LPIPS, Canny) |
+| `src/posthoc.py`, `src/report.py`, `src/report_viewer.py` | Post-hoc analysis, result tables, figures and README checks, offline viewer |
+| `configs/default.yaml` | Single settings file from which every path and parameter derives |
+| `scripts/` | Environment setup, data download, environment checks, registration diagnostics (`diag/`) |
+| `tests/test_geometry.py` | Tests for grid alignment, coordinate transforms and OBB label conversion |
+| `docs/` | Data report, design decisions, environment survey, evaluation settings frozen before test |
+| `results/` | Result CSV and JSON files, figures |
+
+<details>
+<summary><b>Full results (AP50, recall by area, image quality, sensitivity)</b></summary>
 
 <!-- BEGIN:main -->
 | method | path | AP50_geo [95% CI] | gain vs LR [95% CI] | recovery | verdict | FP |

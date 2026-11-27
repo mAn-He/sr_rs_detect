@@ -6,56 +6,16 @@ English: [README_eng.md](README_eng.md)
 - PAN 밴드 없이 1.2 m급 영상만 있는 상황의 대리 실험. SpaceNet 2 라스베이거스에서 같은 WorldView-3 촬영의 실제 멀티스펙트럼(LR)과 팬샤프닝(HR) 쌍 사용, 합성 축소 없음
 - SR 화질 지표(PSNR·SSIM·LPIPS)와 다운스트림 과제(건물 탐지) 성능을 종합적으로 비교함
 
-## 핵심 결과
+<p align="center"><img src="results/figures/qualitative_b028_r1c0.png" width="860"></p>
 
-- **실제 센서 쌍으로 파인튜닝한 SR만 유효.** AP50_geo가 LR 그대로 0.731에서 0.808로 오르고 HR(0.845)과의 격차 68% 회복
-- **공개 SR 7종은 확산 모델까지 모두 LR 직접 탐지를 넘지 못함.** harmful 6, inconclusive 1
-- **효과는 작은 건물에서 큼.** 50 m² 미만 재현율 0.027 → 0.283, 공개 SR은 0.088 이하
-- **PSNR은 탐지 성능을 예측하지 못함.** 순위 상관 ρ 0.381(p 0.352), 파인튜닝 모델을 빼면 0.071
-- **생성형 SR은 거짓 양성이 많음.** OSEDiff 거짓 양성 비율 0.204, HR은 0.139
-- **조건:** 도시 한 곳, 촬영 한 번, HR로 학습해 고정한 탐지기 기준
+*건물 수가 중앙값 수준인 153.6 m test 창 한 곳의 방법별 탐지 결과. 정답 노랑, TP 초록, FP 빨강.*
 
-![gain forest plot](results/figures/report_g_gain_forest.png)
+> [!NOTE]
+> 도시 한 곳, 촬영 한 번, HR로 학습한 탐지기를 그대로 쓸 때의 결과
 
-*SR 모델별 LR 직접 탐지 대비 AP50_geo gain과 블록 부트스트랩 95% CI. S0 Bicubic, S1 Lanczos, S2 SwinIR, S3 Real-ESRNet, S4 Real-ESRGAN, S5 ResShift, S6 Real-ESRGAN 파인튜닝, S7 OSEDiff.*
+## 결과
 
-## 결과 이미지
-
-### SR 모델별 출력
-
-![SR method grid](results/figures/report_c_method_grid.png)
-
-*같은 영역의 HR, LR, SR 8종 출력. 보간·회귀 계열(S0~S3)은 경계가 흐리고 GAN·확산 계열(S4, S5, S7)은 경계와 질감을 새로 그림. 파인튜닝 모델(S6)이 HR의 지붕 윤곽과 색에 가장 가깝고 화질 지표도 가장 높음(PSNR 21.05, LPIPS 0.149).*
-
-### 탐지 결과
-
-![qualitative b028_r1c0](results/figures/qualitative_b028_r1c0.png)
-
-![qualitative b132_r0c0](results/figures/qualitative_b132_r0c0.png)
-
-*정답 노랑, TP 초록, FP 빨강. 건물 수가 중앙값 수준인 153.6 m test 창 두 곳, 운영 conf에서의 지리 매칭 결과.*
-
-### 건물 크기별 재현율
-
-![recall by area](results/figures/report_b_recall_by_area.png)
-
-*S6만 모든 면적 구간에서 useful. S3·S4·S5·S7은 50 m² 미만에서만 useful이고 LR 탐지기가 이미 잘 찾던 50–150, 150–400 m² 구간에서는 harmful.*
-
-## 실험 설계
-
-![rs-sr-detect 파이프라인](results/figures/pipeline.png)
-
-| 항목 | 내용 |
-| --- | --- |
-| 데이터 | SpaceNet 2 AOI_2_Vegas 칩 1,168장, 건물 35,265개. MS 1.2 m를 LR 입력, PS-RGB 0.3 m를 HR 기준으로 사용 |
-| 정합 | GDAL로 UTM 11N 격자에 맞춤. LR 1화소가 HR 4×4화소에 정확히 대응 |
-| 분할 | 576 m 공간 블록 단위 train / val / test = 118 / 26 / 24블록 |
-| 탐지기 | YOLO26s-OBB 두 개. LR로 학습한 기준선, HR로 학습해 고정한 탐지기. 둘 다 DOTA 사전학습 가중치에서 출발 |
-| SR | 5계열 8종. 보간(Bicubic, Lanczos), 회귀(SwinIR, Real-ESRNet), GAN(Real-ESRGAN), 확산(ResShift, OSEDiff), 파인튜닝(실제 MS–PS 쌍으로 학습한 Real-ESRGAN) |
-| 판정 | AP50_geo gain의 블록 부트스트랩 95% CI(1,000회). 하한 > 0이면 useful, 상한 < 0이면 harmful, 그 밖은 inconclusive. 평가 설정은 val에서 정해 test 전에 고정 |
-
-<details>
-<summary><b>전체 결과표 (AP50, 면적별 재현율, 화질 지표, 민감도)</b></summary>
+LR 직접 탐지 대비 SR 모델별 AP50_geo와 gain, 블록 부트스트랩 95% CI 기준 판정.
 
 | SR 모델 | 계열 | AP50_geo [95% CI] | LR 대비 gain [95% CI] | 판정 |
 | --- | --- | --- | --- | --- |
@@ -69,6 +29,72 @@ English: [README_eng.md](README_eng.md)
 | SwinIR (S2) | 회귀 | 0.619 [0.586, 0.651] | -0.112 [-0.137, -0.087] | harmful |
 
 test 블록, 평가 영역 안 정답 건물 4,426개, 제외 폭 8 LR px. 출처: [results/summary.csv](results/summary.csv).
+
+- **실제 센서 쌍으로 파인튜닝한 SR만 유효.** AP50_geo가 LR 그대로 0.731에서 0.808로 오르고 HR(0.845)과의 격차 68% 회복
+- **공개 SR 7종은 확산 모델까지 모두 LR 직접 탐지를 넘지 못함.** harmful 6, inconclusive 1
+- **효과는 작은 건물에서 큼.** 50 m² 미만 재현율 0.027 → 0.283, 공개 SR은 0.088 이하
+- **PSNR은 탐지 성능을 예측하지 못함.** 순위 상관 ρ 0.381(p 0.352), 파인튜닝 모델을 빼면 0.071
+- **생성형 SR은 거짓 양성이 많음.** OSEDiff 거짓 양성 비율 0.204, HR은 0.139
+
+## 파이프라인
+
+<p align="center"><img src="results/figures/pipeline.png" width="860"></p>
+
+| 항목 | 내용 |
+| --- | --- |
+| 데이터 | SpaceNet 2 AOI_2_Vegas 칩 1,168장, 건물 35,265개. MS 1.2 m를 LR 입력, PS-RGB 0.3 m를 HR 기준으로 사용 |
+| 정합 | GDAL로 UTM 11N 격자에 맞춤. LR 1화소가 HR 4×4화소에 정확히 대응 |
+| 분할 | 576 m 공간 블록 단위 train / val / test = 118 / 26 / 24블록 |
+| 탐지기 | YOLO26s-OBB 두 개. LR로 학습한 기준선, HR로 학습해 고정한 탐지기. 둘 다 DOTA 사전학습 가중치에서 출발 |
+| SR | 5계열 8종. 보간(Bicubic, Lanczos), 회귀(SwinIR, Real-ESRNet), GAN(Real-ESRGAN), 확산(ResShift, OSEDiff), 파인튜닝(실제 MS–PS 쌍으로 학습한 Real-ESRGAN) |
+| 판정 | AP50_geo gain의 블록 부트스트랩 95% CI(1,000회). 하한 > 0이면 useful, 상한 < 0이면 harmful, 그 밖은 inconclusive. 평가 설정은 val에서 정해 test 전에 고정 |
+
+## 결과 이미지
+
+### LR 직접 탐지 대비 gain
+
+<p align="center"><img src="results/figures/report_g_gain_forest.png" width="760"></p>
+
+*SR 모델별 LR 직접 탐지 대비 AP50_geo gain과 블록 부트스트랩 95% CI. S0 Bicubic, S1 Lanczos, S2 SwinIR, S3 Real-ESRNet, S4 Real-ESRGAN, S5 ResShift, S6 Real-ESRGAN 파인튜닝, S7 OSEDiff.*
+
+### SR 모델별 출력
+
+<p align="center"><img src="results/figures/report_c_method_grid.png" width="860"></p>
+
+*같은 영역의 HR, LR, SR 8종 출력. 보간·회귀 계열(S0~S3)은 경계가 흐리고 GAN·확산 계열(S4, S5, S7)은 경계와 질감을 새로 그림. 파인튜닝 모델(S6)이 HR의 지붕 윤곽과 색에 가장 가깝고 화질 지표도 가장 높음(PSNR 21.05, LPIPS 0.149).*
+
+### 탐지 결과 (다른 test 창)
+
+<p align="center"><img src="results/figures/qualitative_b132_r0c0.png" width="860"></p>
+
+*정답 노랑, TP 초록, FP 빨강. 운영 conf에서의 지리 매칭 결과.*
+
+### 건물 크기별 재현율
+
+<p align="center"><img src="results/figures/report_b_recall_by_area.png" width="860"></p>
+
+*S6만 모든 면적 구간에서 useful. S3·S4·S5·S7은 50 m² 미만에서만 useful이고 LR 탐지기가 이미 잘 찾던 50–150, 150–400 m² 구간에서는 harmful.*
+
+## 저장소 구성
+
+| 파일·폴더 | 역할 |
+| --- | --- |
+| `run.py` | 단계 실행기. 단계마다 해당 conda 환경의 python으로 실행 |
+| `src/gdal_ops.py` | GDAL 처리: 점검, 모자이크(VRT), UTM 정합, 공간 분할, 정합 검사, 8비트 변환, 보간 SR |
+| `src/tiling.py`, `src/labels.py` | 블록 안 타일 분할, 건물 폴리곤을 YOLO OBB 라벨로 변환 |
+| `src/sr_run.py`, `src/sr_finetune.py` | 공식 SR 스크립트 호출과 GeoTIFF 저장, Real-ESRGAN 파인튜닝(S6) |
+| `src/det_train.py`, `src/det_infer.py` | YOLO26s-OBB 학습과 추론 |
+| `src/merge.py`, `src/geo_eval.py` | 타일 예측 병합(회전 NMS), UTM 지리 평가와 블록 부트스트랩 |
+| `src/sr_metrics.py` | 화질·엣지 지표(PSNR, SSIM, LPIPS, Canny) |
+| `src/posthoc.py`, `src/report.py`, `src/report_viewer.py` | 사후 분석, 결과표·그림·README 검사, 오프라인 뷰어 |
+| `configs/default.yaml` | 모든 경로와 설정을 정하는 단일 설정 파일 |
+| `scripts/` | 환경 설치, 데이터 다운로드, 환경 검증, 정합 진단(`diag/`) |
+| `tests/test_geometry.py` | 격자 정렬, 좌표 변환, OBB 라벨 변환 테스트 |
+| `docs/` | 데이터 보고, 설계 결정, 환경 조사, test 전 평가 설정 고정 기록 |
+| `results/` | 결과 CSV·JSON과 그림 |
+
+<details>
+<summary><b>전체 결과표 (AP50, 면적별 재현율, 화질 지표, 민감도)</b></summary>
 
 <!-- BEGIN:main -->
 | method | path | AP50_geo [95% CI] | gain vs LR [95% CI] | recovery | verdict | FP |
